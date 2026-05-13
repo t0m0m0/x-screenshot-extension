@@ -39,6 +39,18 @@ function isOverLimit(postBtn) {
   return counter.textContent.includes('-');
 }
 
+function getBoundingRectOfAll(elements) {
+  let top = Infinity, left = Infinity, bottom = -Infinity, right = -Infinity;
+  for (const el of elements) {
+    const r = el.getBoundingClientRect();
+    if (r.top < top) top = r.top;
+    if (r.left < left) left = r.left;
+    if (r.bottom > bottom) bottom = r.bottom;
+    if (r.right > right) right = r.right;
+  }
+  return { top, left, bottom, right, width: right - left, height: bottom - top };
+}
+
 function cropScreenshot(dataURL, rect) {
   return new Promise(resolve => {
     const img = new Image();
@@ -88,7 +100,8 @@ function insertCustomButton(postBtn) {
 
     try {
       const container = getComposeContainer(postBtn);
-      const rect = container.getBoundingClientRect();
+      const textSpans = container.querySelectorAll('[data-testid="tweetTextarea_0"] span[data-text="true"]');
+      const rect = textSpans.length > 0 ? getBoundingRectOfAll(textSpans) : container.getBoundingClientRect();
 
       const response = await chrome.runtime.sendMessage({ type: 'captureScreenshot' });
       if (!response.success) throw new Error(response.error);
