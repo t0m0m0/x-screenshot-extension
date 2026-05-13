@@ -59,6 +59,16 @@ function cropScreenshot(dataURL, rect) {
   });
 }
 
+function clearComposeText(container) {
+  const wrapper = container.querySelector('[data-testid="tweetTextarea_0"]');
+  if (!wrapper) return;
+  const editable = wrapper.querySelector('[contenteditable="true"]') || wrapper;
+  if (!editable.isContentEditable) return;
+  editable.focus();
+  document.execCommand('selectAll');
+  document.execCommand('insertText', false, '');
+}
+
 function insertCustomButton(postBtn) {
   if (document.getElementById(CUSTOM_BTN_ID)) return;
 
@@ -99,6 +109,9 @@ function insertCustomButton(postBtn) {
         pendingImage: croppedDataURL,
         pendingImageTimestamp: Date.now()
       });
+
+      // 元のコンポーズボックスをクリア（ナビゲーション前に実行）
+      clearComposeText(container);
 
       // 現在のタブでコンポーズモーダルを開く（SPA ナビゲーション）
       window.history.pushState(null, '', '/compose/post');
