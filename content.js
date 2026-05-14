@@ -39,6 +39,48 @@ function isOverLimit(postBtn) {
   return counter.textContent.includes('-');
 }
 
+// contenteditable（実際のテキスト入力領域）内のテキストノードを Range API で走査し、
+// 文字グリフが占める最小バウンディングボックスを返す。
+//
+// [data-testid="tweetTextarea_0"] はアバター・バナー等を含む大きなラッパーのため、
+// その中の [contenteditable="true"] を根に絞ることで編集領域だけを対象にする。
+function getTextNodesRect(container) {
+  // 編集領域の特定（精度の高い順にフォールバック）
+  const root = container.querySelector('[data-testid="tweetTextarea_0"] [contenteditable="true"]')
+            || container.querySelector('[data-testid="tweetTextarea_0"][contenteditable="true"]')
+            || container.querySelector('[data-testid="tweetTextarea_0"]')
+            || container;
+  console.log('[XSP] root element:', root.tagName, root.getAttribute('data-testid'), root.getAttribute('contenteditable'));
+
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let top = Infinity, left = Infinity, bottom = -Infinity, right = -Infinity;
+  let found = false;
+  let node;
+
+  while ((node = walker.nextNode())) {
+    if (!node.textContent.trim()) continue;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    for (const r of range.getClientRects()) {
+      if (r.width <= 0 || r.height <= 0) continue;
+      found = true;
+      if (r.top < top) top = r.top;
+      if (r.left < left) left = r.left;
+      if (r.bottom > bottom) bottom = r.bottom;
+      if (r.right > right) right = r.right;
+    }
+  }
+
+  if (!found) {
+    console.log('[XSP] No text nodes found, falling back to root rect');
+    return root.getBoundingClientRect();
+  }
+
+  const rect = { top, left, bottom, right, width: right - left, height: bottom - top };
+  console.log('[XSP] text rect:', rect);
+  return rect;
+}
+
 function cropScreenshot(dataURL, rect) {
   return new Promise(resolve => {
     const img = new Image();
@@ -98,7 +140,7 @@ function insertCustomButton(postBtn) {
 
     try {
       const container = getComposeContainer(postBtn);
-      const rect = container.getBoundingClientRect();
+      const rect = getTextNodesRect(container);
 
       const response = await chrome.runtime.sendMessage({ type: 'captureScreenshot' });
       if (!response.success) throw new Error(response.error);
